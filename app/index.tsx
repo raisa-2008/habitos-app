@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 
 import {
   getDB,
@@ -15,12 +16,14 @@ import {
   criarHabito,
   atualizarHabito,
   deletarHabito,
+  buscarEstatisticas,
 } from '../database/database';
 
 export default function App() {
   const [nome, setNome] = useState('');
   const [frequencia, setFrequencia] = useState('');
   const [habitos, setHabitos] = useState<any[]>([]);
+  const [estatisticas, setEstatisticas] = useState({ total: 0, concluidos: 0 });
 
   useEffect(() => {
     inicializar();
@@ -29,16 +32,18 @@ export default function App() {
   async function inicializar() {
     try {
       await getDB();
-      await carregarHabitos();
+      await carregarDados();
     } catch (error) {
       console.error(error);
     }
   }
 
-  async function carregarHabitos() {
+  async function carregarDados() {
     try {
       const lista = await buscarHabitos();
+      const stats = await buscarEstatisticas();
       setHabitos(lista);
+      setEstatisticas(stats);
     } catch (error) {
       console.error(error);
     }
@@ -46,59 +51,36 @@ export default function App() {
 
   async function adicionar() {
     if (!nome.trim() || !frequencia.trim()) {
-      Alert.alert(
-        'Atenção',
-        'Preencha o nome e a frequência.'
-      );
+      Alert.alert('Atenção', 'Preencha o nome e a frequência.');
       return;
     }
 
     try {
-      await criarHabito(
-        nome.trim(),
-        frequencia.trim()
-      );
-
+      await criarHabito(nome.trim(), frequencia.trim());
       setNome('');
       setFrequencia('');
-
-      await carregarHabitos();
+      await carregarDados();
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        'Não foi possível adicionar o hábito.'
-      );
+      Alert.alert('Erro', 'Não foi possível adicionar o hábito.');
     }
   }
 
   async function alternarConclusao(item: any) {
     try {
-      const novoStatus =
-        item.concluido === 1 ? 0 : 1;
-
-      await atualizarHabito(
-        item.id,
-        novoStatus
-      );
-
-      await carregarHabitos();
+      const novoStatus = item.concluido === 1 ? 0 : 1;
+      await atualizarHabito(item.id, novoStatus);
+      await carregarDados();
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        'Não foi possível atualizar o hábito.'
-      );
+      Alert.alert('Erro', 'Não foi possível atualizar o hábito.');
     }
   }
 
   async function excluir(id: number) {
     try {
       await deletarHabito(id);
-      await carregarHabitos();
+      await carregarDados();
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        'Não foi possível excluir o hábito.'
-      );
+      Alert.alert('Erro', 'Não foi possível excluir o hábito.');
     }
   }
 
@@ -108,49 +90,32 @@ export default function App() {
     return (
       <View style={styles.card}>
         <TouchableOpacity
-          style={styles.conteudo}
+          style={styles.acaoBotao}
           onPress={() => alternarConclusao(item)}
         >
-          <View
-            style={[
-              styles.checkbox,
-              concluido && styles.checkboxConcluido,
-            ]}
-          >
-            {concluido && (
-              <Text style={styles.check}>✓</Text>
-            )}
-          </View>
-
-          <View style={styles.textos}>
-            <Text
-              style={[
-                styles.nome,
-                concluido && styles.nomeConcluido,
-              ]}
-            >
-              {item.nome}
-            </Text>
-
-            <Text style={styles.frequencia}>
-              Frequência: {item.frequencia}
-            </Text>
-
-            <Text style={styles.status}>
-              {concluido
-                ? 'Concluído'
-                : 'Pendente'}
-            </Text>
-          </View>
+          <Feather
+            name={concluido ? 'check-square' : 'square'}
+            size={24}
+            color="#222"
+          />
+          <Text style={styles.acaoTexto}>Concluir</Text>
         </TouchableOpacity>
 
+        <View style={styles.textos}>
+          <Text style={[styles.nome, concluido && styles.nomeConcluido]}>
+            {item.nome}
+          </Text>
+          <Text style={[styles.frequencia, concluido && styles.nomeConcluido]}>
+            {item.frequencia}
+          </Text>
+        </View>
+
         <TouchableOpacity
-          style={styles.excluir}
+          style={styles.acaoBotao}
           onPress={() => excluir(item.id)}
         >
-          <Text style={styles.excluirTexto}>
-            Excluir
-          </Text>
+          <Feather name="trash-2" size={24} color="#222" />
+          <Text style={styles.acaoTexto}>Remover</Text>
         </TouchableOpacity>
       </View>
     );
@@ -158,53 +123,56 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.titulo}>
-        Meus Hábitos
-      </Text>
+      <Text style={styles.tituloHeader}>CONTROLE DE HÁBITOS</Text>
 
-      <Text style={styles.subtitulo}>
-        Organize suas metas diárias
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Nome do hábito"
-        value={nome}
-        onChangeText={setNome}
-      />
-
-      <TextInput
-        style={styles.input}
-        placeholder="Frequência (Diário, Semanal...)"
-        value={frequencia}
-        onChangeText={setFrequencia}
-      />
-
-      <TouchableOpacity
-        style={styles.botao}
-        onPress={adicionar}
-      >
-        <Text style={styles.botaoTexto}>
-          + Adicionar Hábito
+      {/* Desafio Extra: Estatísticas */}
+      {estatisticas.total > 0 && (
+        <Text style={styles.estatisticas}>
+          {estatisticas.concluidos} de {estatisticas.total} hábitos concluídos hoje
         </Text>
-      </TouchableOpacity>
+      )}
 
+      {/* Formulário */}
+      <View style={styles.formContainer}>
+        <View style={styles.formTituloContainer}>
+          <Feather name="plus-circle" size={20} color="#5B9A8B" />
+          <Text style={styles.formTitulo}>ADICIONAR NOVO</Text>
+        </View>
+
+        <View style={styles.inputContainer}>
+          <Text style={styles.label}>Nome do Hábito:</Text>
+          <TextInput
+            style={styles.input}
+            value={nome}
+            onChangeText={setNome}
+          />
+        </View>
+
+        <View style={styles.inputContainer}>
+          <Text style={styles.label}>Frequência:</Text>
+          <TextInput
+            style={styles.input}
+            value={frequencia}
+            onChangeText={setFrequencia}
+          />
+        </View>
+
+        <TouchableOpacity style={styles.botaoSalvar} onPress={adicionar}>
+          <Text style={styles.botaoSalvarTexto}>SALVAR HÁBITO</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={styles.sessaoTitulo}>MEUS HÁBITOS DIÁRIOS</Text>
+
+      {/* Lista de Hábitos */}
       {habitos.length === 0 ? (
         <View style={styles.vazioContainer}>
-          <Text style={styles.vazio}>
-            Nenhum hábito cadastrado ainda.
-          </Text>
-
-          <Text style={styles.vazioSubtexto}>
-            Adicione seu primeiro hábito acima.
-          </Text>
+          <Text style={styles.vazio}>Nenhum hábito cadastrado ainda.</Text>
         </View>
       ) : (
         <FlatList
           data={habitos}
-          keyExtractor={(item) =>
-            item.id.toString()
-          }
+          keyExtractor={(item) => item.id.toString()}
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.lista}
@@ -217,139 +185,136 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#FAFAFA',
     paddingHorizontal: 20,
     paddingTop: 60,
   },
-
-  titulo: {
-    fontSize: 32,
+  tituloHeader: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: '#222',
+    textAlign: 'center',
+    marginBottom: 5,
+    textTransform: 'uppercase',
+  },
+  estatisticas: {
+    textAlign: 'center',
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 20,
+    fontWeight: '600',
+  },
+  formContainer: {
+    borderWidth: 2,
+    borderColor: '#333',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 25,
+    backgroundColor: '#FFF',
+  },
+  formTituloContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  formTitulo: {
+    fontSize: 18,
     fontWeight: 'bold',
+    color: '#5B9A8B',
+    marginLeft: 8,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  label: {
+    fontSize: 16,
+    color: '#444',
+    marginRight: 10,
+  },
+  input: {
+    flex: 1,
+    borderBottomWidth: 1,
+    borderBottomColor: '#222',
+    fontSize: 16,
+    paddingBottom: 2,
     color: '#222',
   },
-
-  subtitulo: {
-    fontSize: 16,
-    color: '#777',
-    marginTop: 5,
-    marginBottom: 25,
-  },
-
-  input: {
+  botaoSalvar: {
     backgroundColor: '#FFF',
-    borderRadius: 12,
-    padding: 15,
-    fontSize: 16,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-  },
-
-  botao: {
-    backgroundColor: '#222',
-    borderRadius: 12,
-    padding: 16,
+    borderWidth: 2,
+    borderColor: '#222',
+    borderRadius: 25,
+    padding: 12,
     alignItems: 'center',
-    marginBottom: 25,
+    marginTop: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 3,
   },
-
-  botaoTexto: {
-    color: '#FFF',
+  botaoSalvarTexto: {
+    color: '#222',
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '900',
   },
-
+  sessaoTitulo: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#222',
+    marginBottom: 10,
+  },
   lista: {
     paddingBottom: 30,
   },
-
   card: {
+    borderWidth: 2,
+    borderColor: '#333',
     backgroundColor: '#FFF',
     borderRadius: 14,
-    padding: 15,
+    paddingVertical: 12,
+    paddingHorizontal: 15,
     marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
   },
-
-  conteudo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  checkbox: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-    borderColor: '#999',
+  acaoBotao: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    width: 60,
   },
-
-  checkboxConcluido: {
-    backgroundColor: '#222',
-    borderColor: '#222',
+  acaoTexto: {
+    fontSize: 12,
+    color: '#222',
+    marginTop: 4,
   },
-
-  check: {
-    color: '#FFF',
-    fontWeight: 'bold',
-  },
-
   textos: {
     flex: 1,
+    paddingHorizontal: 10,
   },
-
   nome: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#222',
   },
-
   nomeConcluido: {
     textDecorationLine: 'line-through',
     color: '#999',
   },
-
   frequencia: {
     fontSize: 14,
-    color: '#777',
-    marginTop: 3,
+    color: '#555',
+    marginTop: 2,
   },
-
-  status: {
-    fontSize: 13,
-    color: '#777',
-    marginTop: 3,
-  },
-
-  excluir: {
-    padding: 8,
-    marginLeft: 8,
-  },
-
-  excluirTexto: {
-    color: '#D33',
-    fontWeight: 'bold',
-  },
-
   vazioContainer: {
     alignItems: 'center',
-    marginTop: 50,
+    marginTop: 30,
   },
-
   vazio: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: 'bold',
     color: '#666',
-  },
-
-  vazioSubtexto: {
-    fontSize: 14,
-    color: '#999',
-    marginTop: 6,
   },
 });

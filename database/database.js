@@ -82,3 +82,19 @@ export async function deletarHabito(id) {
     throw error;
   }
 }
+
+export async function buscarEstatisticas() {
+  try {
+    const database = await getDB();
+    const result = await database.getFirstAsync(
+      'SELECT COUNT(*) as total, SUM(concluido) as concluidos FROM habitos'
+    );
+    return {
+      total: result.total || 0,
+      concluidos: result.concluidos || 0,
+    };
+  } catch (error) {
+    console.error('Erro ao buscar estatísticas:', error);
+    return { total: 0, concluidos: 0 };
+  }
+}
